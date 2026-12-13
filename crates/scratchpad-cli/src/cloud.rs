@@ -265,7 +265,7 @@ fn local(path: &str) -> Result<String> {
 // A competing append or pull may have changed the local history while we
 // were fetching or validating. Lock the revision and re-read after locking.
 // An old descriptor after a concurrent rename must never permit a stale write.
-fn lock_unchanged(path: &Path, expected: &str) -> Result<fs::File> {
+pub(super) fn lock_unchanged(path: &Path, expected: &str) -> Result<fs::File> {
     let file = fs::File::open(path).map_err(|_| "cannot open local task")?;
     fs2::FileExt::lock_exclusive(&file).map_err(|_| "cannot lock local task")?;
     let changed = "local file changed, read the current history before retrying";

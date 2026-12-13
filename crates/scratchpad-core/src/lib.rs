@@ -49,6 +49,7 @@
 //! ```
 
 pub mod fold;
+pub mod merge;
 pub mod model;
 pub mod parse;
 pub mod redact;

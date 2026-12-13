@@ -139,3 +139,287 @@ fn rejects_symlinks_and_insecure_runner_storage() {
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
     p.call(&["doctor", "--agent", "managed-pi", "--dir", s], &[], false);
 }
+
+impl Project {
+    fn append(&self, kind: &str, note: &str) {
+        self.call(
+            &[
+                "append",
+                kind,
+                ".scratchpad/work.md",
+                "--prose",
+                note,
+                "--author",
+                "builder",
+            ],
+            &[],
+            true,
+        );
+    }
+    fn stats(&self) -> serde_json::Value {
+        serde_json::from_str(&self.call(&["stats", "--json"], &[], true)).unwrap()
+    }
+}
+
+#[test]
+fn search_tracks_standing_and_scope() {
+    let p = Project::new("search");
+    p.init("work");
+    p.init("other");
+    p.append("dec", "OLD protocol");
+    p.append("dec", "new protocol");
+    p.append("de", "cache issue");
+    p.call(
+        &[
+            "event",
+            "superseded",
+            ".scratchpad/work.md",
+            "--target",
+            "DEC-r01-0001",
+            "--replacement",
+            "DEC-r01-0002",
+            "--prose",
+            "changed",
+        ],
+        &[],
+        true,
+    );
+    p.call(
+        &[
+            "event",
+            "resolved",
+            ".scratchpad/work.md",
+            "--target",
+            "DE-r01-0003",
+            "--prose",
+            "fixed",
+        ],
+        &[],
+        true,
+    );
+    assert!(p
+        .call(
+            &["search", "old", "--task", "work", "--kind", "dec"],
+            &[],
+            true
+        )
+        .contains("work DEC-r01-0001 superseded"));
+    assert!(p
+        .call(&["search", "cache"], &[], true)
+        .contains("DE-r01-0003 resolved"));
+    assert_eq!(
+        p.call(
+            &["search", "--kind", "dec"],
+            &[("SCRATCHPAD_TASK", "other")],
+            true
+        ),
+        ""
+    );
+    p.call(
+        &["search", "--task", "work"],
+        &[("SCRATCHPAD_TASK", "other")],
+        false,
+    );
+    p.call(&["search", "--task", "missing"], &[], false);
+    fs::write(p.0.join(".scratchpad/other.md"), "do not print").unwrap();
+    let err = p.call(&["search"], &[], false);
+    assert!(!err.contains("do not print") && !err.contains("protocol"));
+    p.call(&["search", "--task", "work"], &[], true);
+    for cmd in ["search", "stats", "compact", "merge"] {
+        assert!(!p
+            .call(&[cmd], &[("SCRATCHPAD_URL", "private")], false)
+            .contains("private"));
+    }
+}
+
+#[test]
+fn compact_is_bounded_lossless_and_auditable() {
+    let p = Project::new("compact");
+    p.init("work");
+    let path = p.0.join(".scratchpad/work.md");
+    p.append("dec", "use A");
+    p.append("dec", "use B");
+    p.append("de", &"過去 ".repeat(1200));
+    p.append("state", "inspect retries");
+    let before = fs::read(&path).unwrap();
+    let args = ["compact", "work", "--budget", "230", "--json"];
+    let result = p.call(&args, &[], true);
+    assert_eq!(result, p.call(&args, &[], true));
+    let out: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let content = out["handoff"].as_str().unwrap();
+    assert!(
+        content.len() <= 230 * 4
+            && content.contains("builder")
+            && content.contains("inspect retries")
+    );
+    assert!(content.contains("use A") && content.contains("use B"));
+    assert_eq!(out["report"]["omitted"][0], "DE-r01-0003");
+    assert!(p
+        .call(
+            &["search", "--task", "work", "--id", "DE-r01-0003", "--json"],
+            &[],
+            true
+        )
+        .contains(&"過去 ".repeat(200)));
+    assert_eq!(before, fs::read(&path).unwrap());
+    p.call(&["compact", "work", "--budget", "1"], &[], false);
+    let secret = format!("ghp_{}", "Q".repeat(36));
+    let unsafe_text = String::from_utf8(before)
+        .unwrap()
+        .replace("inspect retries", &secret);
+    fs::write(&path, unsafe_text).unwrap();
+    for cmd in ["compact", "stats", "search"] {
+        assert!(!p
+            .call(&[cmd, "--task", "work"], &[], false)
+            .contains(&secret));
+    }
+}
+
+#[test]
+fn merge_checks_ancestry_attribution_and_collisions() {
+    let p = Project::new("merge");
+    p.init("work");
+    let src = p.0.join(".scratchpad/work.md");
+    let path = |n: &str| p.0.join(n);
+    p.append("dec", "base");
+    fs::copy(&src, path("base.md")).unwrap();
+    p.append("plan", "audit");
+    fs::copy(&src, path("left.md")).unwrap();
+    fs::copy(path("base.md"), &src).unwrap();
+    p.append("de", "right");
+    let right = fs::read_to_string(&src)
+        .unwrap()
+        .replace("author: builder", "author: reviewer")
+        .replacen("author: reviewer", "author: builder", 1);
+    fs::write(path("right.md"), &right).unwrap();
+    let base = fs::read(path("base.md")).unwrap();
+    let left = fs::read(path("left.md")).unwrap();
+    let cmd = [
+        "merge", "base.md", "left.md", "right.md", "--output", "new.md",
+    ];
+    p.call(
+        &["merge", "base.md", "left.md", "right.md", "--dry-run"],
+        &[],
+        true,
+    );
+    assert!(!path("new.md").exists());
+    p.call(&cmd, &[], true);
+    let merged = fs::read_to_string(path("new.md")).unwrap();
+    assert!(
+        merged.contains("reviewer")
+            && merged.contains("audit")
+            && merged.contains("DE-r01-0002\n")
+            && merged.contains("seq: 3\n")
+    );
+    p.call(&cmd, &[], false);
+    p.call(
+        &[
+            "merge", "base.md", "new.md", "right.md", "--output", "again.md",
+        ],
+        &[],
+        true,
+    );
+    assert_eq!(fs::read_to_string(path("again.md")).unwrap(), merged);
+    assert_eq!(fs::read(path("base.md")).unwrap(), base);
+    assert_eq!(fs::read(path("left.md")).unwrap(), left);
+    for bad in [
+        String::from_utf8(left).unwrap().replace("audit", "other"),
+        right.replace("base", "edited"),
+        "invalid".into(),
+    ] {
+        fs::write(path("right.md"), bad).unwrap();
+        p.call(
+            &[
+                "merge", "base.md", "left.md", "right.md", "--output", "fail.md",
+            ],
+            &[],
+            false,
+        );
+        assert!(!path("fail.md").exists());
+    }
+}
+
+#[test]
+fn local_measurements_count_only_delivered_checkpoints() {
+    let p = Project::new("stats");
+    p.init("work");
+    for _ in 0..2 {
+        p.call(
+            &[
+                "append",
+                "ver",
+                ".scratchpad/work.md",
+                "--outcome",
+                "fail",
+                "--prose",
+                "private evidence",
+            ],
+            &[],
+            true,
+        );
+    }
+    p.append("state", "checkpoint");
+    p.call(&["resume", "work"], &[], true);
+    p.call(
+        &["resume", "work", "--record-use", "--budget", "1"],
+        &[],
+        true,
+    );
+    assert_eq!(p.stats()["tracked_resumes"], 0);
+    for _ in 0..2 {
+        p.call(&["resume", "work", "--record-use"], &[], true);
+    }
+    let s = p.stats();
+    assert_eq!(s["tracked_resumes"], 2);
+    assert_eq!(s["current_checkpoint_receipts"], 1);
+    assert_eq!(s["repeated_failures"], 1);
+    assert_eq!(s["checkpoints"], 1);
+    assert!(s["estimated_tokens_saved"].as_u64().unwrap() > 0);
+    assert!(!fs::read_to_string(p.0.join(".scratchpad/.work.counts"))
+        .unwrap()
+        .contains("private"));
+    p.append("state", "later");
+    assert_eq!(p.stats()["current_checkpoint_receipts"], 0);
+    assert_eq!(p.stats()["tracked_resumes"], 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn history_rejects_symlinked_files_and_directories() {
+    let p = Project::new("links");
+    p.init("work");
+    std::os::unix::fs::symlink(p.0.join(".scratchpad"), p.0.join("alias")).unwrap();
+    p.call(&["stats", "--dir", "alias"], &[], false);
+    std::os::unix::fs::symlink(
+        p.0.join(".scratchpad/work.md"),
+        p.0.join(".scratchpad/other.md"),
+    )
+    .unwrap();
+    p.call(&["search"], &[], false);
+}
+
+#[test]
+fn different_ids_cannot_silently_replace_concurrent_state() {
+    let p = Project::new("conflicting-state");
+    p.init("work");
+    let file = p.0.join(".scratchpad/work.md");
+    let base = p.0.join("base.md");
+    fs::copy(&file, &base).unwrap();
+    p.append("state", "first");
+    fs::copy(&file, p.0.join("left.md")).unwrap();
+    fs::copy(&base, &file).unwrap();
+    p.append("dec", "extra");
+    p.append("state", "second");
+    let err = p.call(
+        &[
+            "merge",
+            "base.md",
+            "left.md",
+            ".scratchpad/work.md",
+            "--dry-run",
+        ],
+        &[],
+        false,
+    );
+    assert!(err.contains("competing changes to STATE"));
+}

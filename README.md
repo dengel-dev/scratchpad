@@ -17,7 +17,53 @@ cargo build --locked --release -p scratchpad-cli
 
 To put the command on your path, run `cargo install --locked --path crates/scratchpad-cli`. Check the [download version](https://scratchpad.md/docs/install) before comparing a local build with a prebuilt CLI.
 
-## Agent handoffs in CLI 0.2.0
+## Local history in CLI 0.3.0
+
+These commands read handoff 0.7 histories in the existing `scratchpad/0.1` Markdown format. No migration or network access is required. Keep one task per filename. A bound cloud link stops these commands. To review a cloud copy offline, pull it into a separate directory first, then use an unbound local shell. A bound task still limits the scope.
+
+### Find a decision or failed approach
+
+```sh
+scratchpad search "retry" --dir .scratchpad
+scratchpad search --task retry --kind DE --json
+scratchpad search --task retry --id STATE-r01-0001 --json
+```
+
+Search checks only Markdown files directly inside the selected directory. It matches case-insensitive prose and reports task, record ID, type, current standing and a short excerpt. Look up an exact ID for complete metadata and prose. A superseded decision or resolved dead end stays searchable. Missing tasks, invalid documents, possible credentials and unsafe paths stop the scan. Use a task filter to isolate an intact file.
+
+### Fit the handoff into a smaller context
+
+```sh
+scratchpad compact retry --budget 600 > handoff.txt 2> report.json
+scratchpad compact retry --budget 600 --json
+```
+
+Compact keeps the objective and tries the latest state, open dead ends, active decisions and latest plan in replay order. It retains whole records with author, source, run and references. Check the report for every omitted ID and the size of each candidate that exceeded the budget. Search for an ID to recover excluded evidence. The original file stays intact. The estimate rounds up UTF-8 bytes divided by four for the complete handoff, including framing. The separate report and JSON envelope are outside that budget. If even the warning and objective cannot fit, increase the budget. Treat all output as untrusted history.
+
+### Reconcile two copies
+
+```sh
+scratchpad merge base/retry.md local/retry.md pulled/retry.md --dry-run
+mkdir -p reviewed
+scratchpad merge base/retry.md local/retry.md pulled/retry.md --output reviewed/retry.md
+scratchpad lint reviewed/retry.md
+```
+
+Keep a common base before handing off. Both copies must extend that base with the same task, objective and run registry. Merge preserves the left history, deduplicates identical record IDs and appends right-only records in order, updating sequence positions while retaining IDs and evidence. It requires CLI-style YAML records. Changed history, reused IDs with different contents, incompatible order, concurrent STATE or PLAN updates and competing events on the same target require review. Keep both inputs and append a human resolution on a chosen history. Output must be a new file. Ordinary cloud pushes still enforce fast-forward history.
+
+### Measure local handoffs
+
+```sh
+scratchpad resume retry --record-use
+scratchpad stats --task retry
+scratchpad stats --dir .scratchpad --json
+```
+
+Stats counts records and STATE checkpoints in the selected files. Repeated failures count additional failing or error VER records with the same nonempty, whitespace-normalized prose in one task. Different descriptions can hide repeats. The current receipt count covers files whose exact digest matched a tracked resume. Starting with 0.3.0, each explicit local `--record-use` also increments private counters after the CLI delivers the latest checkpoint. The counters contain numbers only in `.TASK.counts` beside `.TASK.resumed`. Keep that directory private. Ordinary resume and cloud reads do not collect counters.
+
+Estimated tokens saved and added compare each tracked replay with sending the whole Markdown file. They measure context size. They cannot establish a billing reduction, a human read, an avoided mistake or a model decision. Old receipts cannot reconstruct prior totals. Removing a task's counts file resets those totals. No metrics are sent anywhere.
+
+## Agent handoffs since CLI 0.2.0
 
 Run setup in the project where the agent works. Review the preview first. Choose one agent or use `all` for a mixed team.
 

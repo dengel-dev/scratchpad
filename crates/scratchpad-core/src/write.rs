@@ -154,7 +154,7 @@ pub fn append(text: &str, new: &NewRecord) -> Result<Written, WriteError> {
 
 /// Insert a block at the end of a section — just before the next `## ` heading
 /// that is not inside a fenced block, or at EOF for the last section.
-fn insert_into_section(
+pub(crate) fn insert_into_section(
     text: &str,
     section: SectionKind,
     block: &str,
@@ -206,7 +206,7 @@ fn splice(lines: &[&str], at: usize, block: &str) -> String {
     out
 }
 
-fn bump_next_seq(text: &str, to: u32) -> Result<String, WriteError> {
+pub(crate) fn bump_next_seq(text: &str, to: u32) -> Result<String, WriteError> {
     let mut out = String::with_capacity(text.len() + 8);
     let mut done = false;
     for (i, line) in text.lines().enumerate() {

@@ -2,7 +2,7 @@
 name = "scratchpad-cli"
 publish = false
 description = "CLI for SCRATCHPAD.md — append-only task-handoff records for agent runs."
-version = "0.2.0"
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

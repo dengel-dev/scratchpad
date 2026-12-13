@@ -1,6 +1,8 @@
 //! File-first Scratchpad CLI with explicit temporary handoffs.
 mod agents;
 mod cloud;
+mod history;
+mod metrics;
 
 use scratchpad_core::model::*;
 use scratchpad_core::write::{self, NewRecord};
@@ -52,6 +54,12 @@ COMMANDS:
 
     replay <file> [--budget <n>] [--revision <rev>]
         Render prior context for the next run, within a token budget.
+
+    search [TEXT] [--dir PAD_DIR] [--task ID] [--kind TYPE] [--id RECORD] [--json]
+    compact TASK|FILE [--dir PAD_DIR] [--budget N] [--json]
+    merge BASE LEFT RIGHT (--dry-run | --output NEW.md)
+    stats [--dir PAD_DIR] [--task ID] [--json]
+        Offline only. Track local delivery counts with resume --record-use.
 
     summary <file>
         Print a one-screen summary: the objective, the open dead ends, and
@@ -107,6 +115,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         }
         "share" | "create" | "pull" | "push" | "close" => cloud::run(cmd, &args[1..]),
         "setup" | "resume" | "doctor" => agents::run(cmd, &args[1..]),
+        "search" | "compact" | "merge" | "stats" => history::run(cmd, &args[1..]),
         "init" => cmd_init(&args[1..]),
         "lint" => cmd_lint(&args[1..]),
         "append" => cmd_append(&args[1..]),
