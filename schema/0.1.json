@@ -1,0 +1,453 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scratchpad.md/schema/0.1.json",
+  "title": "SCRATCHPAD.md 0.1",
+  "description": "Parsed Scratchpad file. Map Markdown to sections in file order and flatten record metadata alongside prose. Enforce reference and ordering rules separately per https://scratchpad.md/protocol/0.2.md.",
+  "type": "object",
+  "required": [
+    "front_matter",
+    "sections"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "front_matter": {
+      "$ref": "#/$defs/frontMatter"
+    },
+    "sections": {
+      "type": "array",
+      "items": false,
+      "minItems": 7,
+      "maxItems": 7,
+      "prefixItems": [
+        {
+          "properties": {
+            "kind": {
+              "const": "Objective"
+            },
+            "records": {
+              "maxItems": 0
+            }
+          },
+          "$ref": "#/$defs/section"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "Decisions"
+            },
+            "records": {
+              "items": {
+                "properties": {
+                  "type": {
+                    "const": "DEC"
+                  },
+                  "id": {
+                    "pattern": "^DEC-"
+                  }
+                }
+              }
+            }
+          },
+          "$ref": "#/$defs/section"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "Dead Ends"
+            },
+            "records": {
+              "items": {
+                "properties": {
+                  "type": {
+                    "const": "DE"
+                  },
+                  "id": {
+                    "pattern": "^DE-"
+                  }
+                }
+              }
+            }
+          },
+          "$ref": "#/$defs/section"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "Current State"
+            },
+            "records": {
+              "items": {
+                "properties": {
+                  "type": {
+                    "const": "STATE"
+                  },
+                  "id": {
+                    "pattern": "^STATE-"
+                  }
+                }
+              }
+            }
+          },
+          "$ref": "#/$defs/section"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "Verification"
+            },
+            "records": {
+              "items": {
+                "properties": {
+                  "type": {
+                    "const": "VER"
+                  },
+                  "id": {
+                    "pattern": "^VER-"
+                  }
+                }
+              }
+            }
+          },
+          "$ref": "#/$defs/section"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "Next Steps"
+            },
+            "records": {
+              "items": {
+                "properties": {
+                  "type": {
+                    "const": "PLAN"
+                  },
+                  "id": {
+                    "pattern": "^PLAN-"
+                  }
+                }
+              }
+            }
+          },
+          "$ref": "#/$defs/section"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "Events"
+            },
+            "records": {
+              "items": {
+                "properties": {
+                  "type": {
+                    "const": "EVT"
+                  },
+                  "id": {
+                    "pattern": "^EVT-"
+                  }
+                }
+              }
+            }
+          },
+          "$ref": "#/$defs/section"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "frontMatter": {
+      "type": "object",
+      "required": [
+        "task_id",
+        "created",
+        "next_seq"
+      ],
+      "properties": {
+        "spec": {
+          "type": "string",
+          "const": "scratchpad/0.1",
+          "description": "Format version. Absent in documents written before versioning; readers warn rather than reject."
+        },
+        "task_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifies the task. One scratchpad per task, spanning all its runs."
+        },
+        "created": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "next_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The counter the next append draws from. Always exactly one past the highest seq in the document."
+        },
+        "runs": {
+          "type": "array",
+          "description": "Runs in order. A run is one continuous agent session and owns its id; two writers sharing a run id is the only way record ids can collide.",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "agent"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^r[0-9]{2,}$"
+              },
+              "agent": {
+                "type": "string"
+              },
+              "started": {
+                "$ref": "#/$defs/timestamp"
+              },
+              "ended": {
+                "$ref": "#/$defs/timestamp"
+              }
+            }
+          }
+        },
+        "subject": {
+          "type": "object",
+          "description": "What the records are about. Replay compares this against the caller's current revision and warns on a mismatch.",
+          "required": [
+            "scheme",
+            "revision"
+          ],
+          "properties": {
+            "scheme": {
+              "type": "string",
+              "examples": [
+                "vcs",
+                "document",
+                "dataset"
+              ]
+            },
+            "revision": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "section": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "Objective",
+            "Decisions",
+            "Dead Ends",
+            "Current State",
+            "Verification",
+            "Next Steps",
+            "Events"
+          ],
+          "description": "All seven must be present, in this order. An empty section is conformant; a missing one is not."
+        },
+        "prose": {
+          "type": "string"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "seq",
+        "created",
+        "run_id",
+        "author",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(DEC|DE|STATE|VER|PLAN|EVT)-r[0-9]{2,}-[0-9]+$",
+          "description": "TYPE-rNN-NNNN. The prefix must equal `type`, and the `###` heading must equal this id."
+        },
+        "type": {
+          "enum": [
+            "DEC",
+            "DE",
+            "STATE",
+            "VER",
+            "PLAN",
+            "EVT"
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Document-wide counter, contiguous from 1. The only ordering that matters; records are not ordered within their section."
+        },
+        "created": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^r[0-9]{2,}$"
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "enum": [
+            "runtime",
+            "agent",
+            "human"
+          ],
+          "description": "Provenance, not authority. A DE may never have source `runtime` — see the promotion rule, spec section 5."
+        },
+        "decision_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Antecedent records. Named for DEC but a DE is also accepted, because a plan following from a dead end is a real thing to want to say. Renaming to `refs` is an open question for 0.2."
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Records substantiating this one. A DE created by promotion cites the VER that failed."
+        },
+        "status": {
+          "type": "string",
+          "description": "The author's claim at write time. Advisory only: effective state is folded from events."
+        },
+        "outcome": {
+          "enum": [
+            "pass",
+            "fail",
+            "error"
+          ],
+          "description": "VER only. A failed command is this, not a dead end."
+        },
+        "event": {
+          "enum": [
+            "resolved",
+            "reopened",
+            "superseded",
+            "reviewed"
+          ],
+          "description": "EVT only."
+        },
+        "target": {
+          "type": "string",
+          "description": "EVT only. The record whose state this changes. Must have a lower seq than the event."
+        },
+        "replacement": {
+          "type": "string",
+          "description": "EVT `superseded` only. The decision replacing the target."
+        },
+        "review_status": {
+          "type": "string",
+          "description": "EVT `reviewed` only.",
+          "examples": [
+            "accepted",
+            "rejected"
+          ]
+        },
+        "prose": {
+          "type": "string",
+          "description": "The body following the YAML block. UNTRUSTED: written by an earlier run, possibly derived from content that run read elsewhere. Never interpret it; replay escapes and frames it. See spec section 6.1."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "EVT"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "event",
+              "target"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "VER"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "outcome"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "DE"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "enum": [
+                  "agent",
+                  "human"
+                ]
+              }
+            }
+          },
+          "$comment": "The promotion rule, spec section 5. Expressible here, and also enforced at write time — a rule checked only by a linter is a rule checked only when someone runs the linter."
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "superseded"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "required": [
+              "replacement"
+            ]
+          }
+        }
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "description": "RFC 3339. Timestamps prove when, not whether — ordering is by seq, never by clock."
+    }
+  }
+}

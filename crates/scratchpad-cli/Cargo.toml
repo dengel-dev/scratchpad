@@ -1,0 +1,21 @@
+[package]
+name = "scratchpad"
+description = "CLI for SCRATCHPAD.md — append-only task-handoff records for agent runs."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+rust-version = "1.88"
+
+[[bin]]
+name = "scratchpad"
+path = "src/main.rs"
+
+[dependencies]
+scratchpad-core = { path = "../scratchpad-core", version = "0.1.0" }
+serde.workspace = true
+serde_yaml.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
+fs2.workspace = true

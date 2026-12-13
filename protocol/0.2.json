@@ -1,0 +1,14 @@
+{
+  "protocol": "handoff/0.2",
+  "format": "scratchpad/0.1",
+  "spec": "/spec/0.1.md",
+  "grammar": "/grammar/0.1.md",
+  "schema": "/schema/0.1.json",
+  "cases": [
+    {"file": "/examples/checkout.md", "valid": true, "budget": 600, "included": ["STATE-r01-0004", "DE-r01-0002", "DEC-r01-0003", "PLAN-r01-0005"], "omitted": [], "rendering": "/examples/replay.txt"},
+    {"file": "/examples/checkout.md", "valid": true, "budget": 42, "included": ["STATE-r01-0004"], "omitted": ["DE-r01-0002", "DEC-r01-0003", "PLAN-r01-0005"]},
+    {"file": "/examples/resolved.md", "valid": true, "budget": 600, "included": ["STATE-r01-0007", "DEC-r01-0003", "PLAN-r01-0008"], "omitted": []},
+    {"file": "/examples/invalid-runtime.md", "valid": false, "error": "Runtime cannot author a dead end"},
+    {"file": "/examples/invalid-reference.md", "valid": false, "error": "Evidence must point backwards"}
+  ]
+}
