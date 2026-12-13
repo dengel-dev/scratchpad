@@ -1,0 +1,134 @@
+{
+  "cases": [
+    {
+      "budget": 600,
+      "file": "/examples/checkout.md",
+      "included": [
+        "STATE-r01-0004",
+        "DE-r01-0002",
+        "DEC-r01-0003",
+        "PLAN-r01-0005"
+      ],
+      "omitted": [],
+      "rendering": "/examples/replay.txt",
+      "valid": true
+    },
+    {
+      "budget": 42,
+      "file": "/examples/checkout.md",
+      "included": [
+        "STATE-r01-0004"
+      ],
+      "omitted": [
+        "DE-r01-0002",
+        "DEC-r01-0003",
+        "PLAN-r01-0005"
+      ],
+      "valid": true
+    },
+    {
+      "budget": 600,
+      "file": "/examples/resolved.md",
+      "included": [
+        "STATE-r01-0007",
+        "DEC-r01-0003",
+        "PLAN-r01-0008"
+      ],
+      "omitted": [],
+      "valid": true
+    },
+    {
+      "diagnostic": "a dead end may not have",
+      "error": "Runtime cannot author a dead end",
+      "file": "/examples/invalid-runtime.md",
+      "valid": false
+    },
+    {
+      "diagnostic": "references must point backwards",
+      "error": "Evidence must point backwards",
+      "file": "/examples/invalid-reference.md",
+      "valid": false
+    },
+    {
+      "budget": 0,
+      "file": "/examples/checkout.md",
+      "included": [],
+      "omitted": [
+        "STATE-r01-0004",
+        "DE-r01-0002",
+        "DEC-r01-0003",
+        "PLAN-r01-0005"
+      ],
+      "valid": true
+    },
+    {
+      "budget": 600,
+      "file": "/examples/reopened.md",
+      "included": [
+        "STATE-r01-0013",
+        "DE-r01-0002",
+        "DEC-r01-0011",
+        "PLAN-r01-0014"
+      ],
+      "omitted": [],
+      "reviewed": {
+        "DE-r01-0002": "accepted"
+      },
+      "revision": "c91d22e0",
+      "stale": false,
+      "valid": true
+    },
+    {
+      "budget": 600,
+      "file": "/examples/reopened.md",
+      "included": [
+        "STATE-r01-0013",
+        "DE-r01-0002",
+        "DEC-r01-0011",
+        "PLAN-r01-0014"
+      ],
+      "omitted": [],
+      "reviewed": {
+        "DE-r01-0002": "accepted"
+      },
+      "revision": "79bf112a",
+      "stale": true,
+      "valid": true
+    },
+    {
+      "budget": 42,
+      "file": "/examples/reopened.md",
+      "included": [
+        "DE-r01-0002"
+      ],
+      "omitted": [
+        "STATE-r01-0013",
+        "DEC-r01-0011",
+        "PLAN-r01-0014"
+      ],
+      "reviewed": {
+        "DE-r01-0002": "accepted"
+      },
+      "revision": "79bf112a",
+      "stale": true,
+      "valid": true
+    },
+    {
+      "diagnostic": "seq 5 is missing",
+      "error": "Missing sequence",
+      "file": "/examples/invalid-gap.md",
+      "valid": false
+    },
+    {
+      "diagnostic": "not a legal transition",
+      "error": "Reopening an active dead end",
+      "file": "/examples/invalid-transition.md",
+      "valid": false
+    }
+  ],
+  "format": "scratchpad/0.1",
+  "grammar": "/grammar/0.1.md",
+  "protocol": "handoff/0.7",
+  "schema": "/schema/0.1.json",
+  "spec": "/spec/0.1.md"
+}

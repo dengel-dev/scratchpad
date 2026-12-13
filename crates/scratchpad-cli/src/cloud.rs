@@ -153,6 +153,14 @@ impl Link {
     }
 }
 
+pub(super) fn bound_task() -> Result<String> {
+    let link = Link::parse("@cloud")?;
+    if link.token.starts_with("o.") {
+        return Err("give the agent a read or edit link, never an owner link".into());
+    }
+    Ok(link.task)
+}
+
 /// Preserve the ETag of exactly the input used for validation and mutation.
 pub struct Input {
     pub text: String,

@@ -1,4 +1,5 @@
 //! File-first Scratchpad CLI with explicit temporary handoffs.
+mod agents;
 mod cloud;
 
 use scratchpad_core::model::*;
@@ -14,6 +15,16 @@ USAGE:
     scratchpad <COMMAND> [ARGS]
 
 COMMANDS:
+    setup [--agent codex|claude|cursor|pi|gemini|opencode|all] [--dir PROJECT] [--dry-run]
+        Install scoped handoff instructions. Default: AGENTS.md.
+    resume [TASK|FILE|@cloud] [--task ID] [--dir PAD_DIR] [--revision REV] [--budget N]
+        Validate and replay the bound task, or the only local task. Default budget: 1200.
+    doctor [TASK|FILE|@cloud] [--task ID] [--dir PAD_DIR]
+    doctor --agent NAME [--dir PROJECT]
+        Inspect a task or check the installed agent instructions. Never prints notes.
+    setup|doctor --agent managed-pi --dir ABSOLUTE_PRIVATE_DIR
+        Provision or verify private host storage for the managed runner.
+
     init <file> --task <id> [--run r01] [--agent <name>] [--objective <text>]
         Create a scratchpad with all seven sections.
 
@@ -95,6 +106,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "share" | "create" | "pull" | "push" | "close" => cloud::run(cmd, &args[1..]),
+        "setup" | "resume" | "doctor" => agents::run(cmd, &args[1..]),
         "init" => cmd_init(&args[1..]),
         "lint" => cmd_lint(&args[1..]),
         "append" => cmd_append(&args[1..]),
@@ -110,7 +122,15 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
 /// Value-less flags take no following argument. Everything not in this set
 /// remains a `--name value` pair, so a typo in a value flag still fails
 /// loudly rather than being swallowed as a boolean.
-const VALUE_LESS_FLAGS: &[&str] = &["quiet", "json", "cloud", "update"];
+const VALUE_LESS_FLAGS: &[&str] = &[
+    "quiet",
+    "json",
+    "cloud",
+    "update",
+    "dry-run",
+    "helper",
+    "record-use",
+];
 
 /// Split positionals from `--flag value` pairs, except for the known
 /// value-less flags above, which stand alone.
