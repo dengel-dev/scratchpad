@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
 
-/// The spec version this implementation reads and writes.
+/// The Markdown file marker. Protocol 0.7 retains this layout for compatibility.
 ///
 /// Stamped into the front matter of every document the CLI creates or appends
 /// to. Recording it costs one line now; adding it after a corpus exists leaves

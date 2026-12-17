@@ -10,6 +10,15 @@ use scratchpad_core::{fold, parse, redact, replay, validate};
 use std::io::Read;
 use std::process::ExitCode;
 
+const PROTOCOL_VERSION: &str = "0.7";
+
+fn print_version() {
+    println!(
+        "scratchpad {} (Protocol {PROTOCOL_VERSION})",
+        env!("CARGO_PKG_VERSION")
+    );
+}
+
 const USAGE: &str = "\
 scratchpad — append-only task-handoff records for agent runs
 
@@ -106,11 +115,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "-V" | "--version" | "version" => {
-            println!(
-                "scratchpad {} (spec {})",
-                env!("CARGO_PKG_VERSION"),
-                SPEC_VERSION
-            );
+            print_version();
             Ok(ExitCode::SUCCESS)
         }
         "share" | "create" | "pull" | "push" | "close" => cloud::run(cmd, &args[1..]),
@@ -277,7 +282,7 @@ fn cmd_init(args: &[String]) -> Result<ExitCode, String> {
         a.get("objective").unwrap_or(""),
     );
     write_file(path, &text)?;
-    println!("created {path} (spec {SPEC_VERSION})");
+    println!("created {path} (Protocol {PROTOCOL_VERSION})");
     if a.get("objective").is_none() {
         println!(
             "note: write the Objective section before the first record — replay leads with it"

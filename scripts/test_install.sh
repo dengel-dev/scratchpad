@@ -24,7 +24,9 @@ else
   sum=$(shasum -a 256 "$tmp/binary")
 fi
 sed "s/sha=[0-9a-f]*/sha=${sum%% *}/" install.sh > "$tmp/install"
-sh "$tmp/install"
+sh "$tmp/install" > "$tmp/output"
+test "$(head -n 1 "$tmp/output")" = "$("$1" --version)"
+grep -Fx "scratchpad 0.7.0 (Protocol 0.7)" "$tmp/output"
 cmp "$dest" "$tmp/binary"
 if sh "$tmp/install" 2>"$tmp/error"; then exit 1; fi
 grep -q 'Already exists' "$tmp/error"

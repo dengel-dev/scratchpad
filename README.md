@@ -22,14 +22,16 @@ From a checkout, you can run the included installer and add its directory to thi
 sh install.sh && export PATH="$HOME/.local/bin:$PATH"
 ```
 
-[Review the installer](install.sh). It downloads CLI 0.3.0 and verifies the pinned SHA-256 before installing in `~/.local/bin`. It refuses to overwrite an existing binary. Run `scratchpad --version` and check for other programs named scratchpad. Add the directory to your shell profile for later sessions.
+[Review the installer](install.sh). It downloads CLI 0.7.0 and verifies the pinned SHA-256 before installing in `~/.local/bin`. It refuses to overwrite an existing binary. Run `scratchpad --version` to check which program your shell finds. Add the directory to your shell profile for later sessions.
+
+Expect `scratchpad 0.7.0 (Protocol 0.7)`. The CLI follows the protocol's major and minor numbers. The final number identifies the CLI patch release. Keep `spec: scratchpad/0.1` in your Markdown files. It identifies the compatible file layout, so existing tasks need no migration.
 
 Prebuilt targets are Apple silicon, Intel Mac, Linux x86-64 musl and Linux ARM64 glibc 2.28+. macOS binaries are not notarized. [Downloads and checksums](https://scratchpad.md/docs/install).
 
 With Rust 1.88 or later and Git you can instead install the same tagged CLI from source.
 
 ```sh
-cargo install --locked --git https://github.com/dengel-dev/scratchpad.git --tag v0.3.0 scratchpad-cli
+cargo install --locked --git https://github.com/dengel-dev/scratchpad.git --tag v0.7.0 scratchpad-cli
 ```
 
 ## Reproduce the handoff
@@ -82,9 +84,9 @@ cargo build --locked --release -p scratchpad-cli
 
 To put the command on your path, run `cargo install --locked --path crates/scratchpad-cli`. Check the [download version](https://scratchpad.md/docs/install) before comparing a local build with a prebuilt CLI.
 
-## Local history in CLI 0.3.0
+## Local history
 
-These commands read handoff 0.7 histories in the existing `scratchpad/0.1` Markdown format. No migration or network access is required. Keep one task per filename. A bound cloud link stops these commands. To review a cloud copy offline, pull it into a separate directory first, then use an unbound local shell. A bound task still limits the scope.
+These commands read Protocol 0.7 histories in the existing `scratchpad/0.1` Markdown format. No migration or network access is required. Keep one task per filename. A bound cloud link stops these commands. To review a cloud copy offline, pull it into a separate directory first, then use an unbound local shell. A bound task still limits the scope.
 
 ### Find a decision or failed approach
 

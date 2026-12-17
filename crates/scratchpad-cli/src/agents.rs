@@ -383,10 +383,7 @@ fn task(a: &Args, doctor: bool) -> Result<()> {
 pub fn run(cmd: &str, argv: &[String]) -> Result<ExitCode> {
     let a = parse_args(argv)?;
     if cmd == "doctor" {
-        println!(
-            "scratchpad {} | handoff 0.7 | scratchpad/0.1",
-            env!("CARGO_PKG_VERSION")
-        )
+        super::print_version();
     }
     if cmd == "setup" || a.has("agent") && cmd == "doctor" {
         instructions(&a, cmd == "setup")?;

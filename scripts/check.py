@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 
 def load(path):
@@ -13,7 +13,10 @@ def load(path):
         raise ValueError("unexpected fixture path")
     if args.directory:
         return (Path(args.directory) / path.lstrip("/")).read_bytes()
-    with urlopen("https://scratchpad.md" + path, timeout=15) as response:
+    request = Request("https://scratchpad.md" + path, headers={
+        "User-Agent": "Scratchpad-Checker/0.7 (+https://scratchpad.md/check.py)",
+    })
+    with urlopen(request, timeout=15) as response:
         return response.read(262145)
 
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Scratchpad CLI 0.3.0. No sudo, configuration changes or replacement of binaries.
+# Scratchpad CLI 0.7.0. No sudo, configuration changes or replacement of binaries.
 set -eu
 dest="${HOME:?}/.local/bin/scratchpad"
 if [ -e "$dest" ] || [ -L "$dest" ]; then
@@ -19,12 +19,12 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 (
   cd "$tmp"
-  curl -fsS --proto '=https' "https://scratchpad.md/downloads/v0.3.0/scratchpad-$target" -o scratchpad
+  curl -fsS --proto '=https' "https://scratchpad.md/downloads/v0.7.0/scratchpad-$target" -o scratchpad
   case "$target" in
-    aarch64-apple-darwin) sha=4d2f2d02c22df8c2a659f18a4c342d429cd6d7992ce550a2a4e803c7bee29150 ;;
-    aarch64-unknown-linux-gnu) sha=8dec1026a7252f80a7a30706ce3547cd071acc8b8a0b1c1b2cb3373e136edcc7 ;;
-    x86_64-apple-darwin) sha=dbbdd4a616afaa93eaa613fba0aee902fcd899bdaf08e389b4ba1cb52bba0e73 ;;
-    x86_64-unknown-linux-musl) sha=7a1f7ee86e2b849d67829a6745fc788a470af11d4705e20e8501bac2ed4fa692 ;;
+    aarch64-apple-darwin) sha=3ce80ec9a70eff01bbdbc54e43c518addc279970476d8c38c87fb41e791f141a ;;
+    aarch64-unknown-linux-gnu) sha=44bbba621a0fdd46c77363893e312d939b98dd37facd835f2969b572323b8b4e ;;
+    x86_64-apple-darwin) sha=8c496dc4d1dd215a69d0895e818c4b2ee7d8384e7985991ad33b7a64e890903c ;;
+    x86_64-unknown-linux-musl) sha=1623118d4ccf1507355de0a4d6e456c53040c6c5349f464ae2c462dfe81e627e ;;
   esac
   if command -v sha256sum >/dev/null; then
     actual=$(sha256sum scratchpad)

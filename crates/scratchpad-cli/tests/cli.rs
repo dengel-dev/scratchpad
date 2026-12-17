@@ -487,7 +487,39 @@ fn help_and_version_work() {
     assert!(help.status.success());
     assert!(stdout(&help).contains("scratchpad.md"));
 
-    let version = sb.run(&["--version"]);
-    assert!(version.status.success());
-    assert!(stdout(&version).contains("scratchpad/0.1"));
+    let protocol: serde_json::Value =
+        serde_json::from_str(include_str!("../../../protocol/0.7.json")).unwrap();
+    let version = protocol["protocol"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("handoff/")
+        .unwrap();
+    let expected = format!(
+        "scratchpad {} (Protocol {version})",
+        env!("CARGO_PKG_VERSION")
+    );
+    assert!(env!("CARGO_PKG_VERSION").starts_with(&format!("{version}.")));
+    for flag in ["--version", "version", "-V"] {
+        let out = sb.run(&[flag]);
+        assert!(out.status.success());
+        assert_eq!(stdout(&out).trim(), expected);
+    }
+    let init = sb.run(&[
+        "init",
+        "task.md",
+        "--task",
+        "demo",
+        "--objective",
+        "Test versions.",
+    ]);
+    assert!(init.status.success(), "{}", stderr(&init));
+    assert_eq!(
+        stdout(&init).trim(),
+        format!("created task.md (Protocol {version})")
+    );
+    assert!(sb
+        .text()
+        .contains(&format!("spec: {}", protocol["format"].as_str().unwrap())));
+    let doctor = sb.run(&["doctor", "task.md"]);
+    assert_eq!(stdout(&doctor).lines().next(), Some(expected.as_str()));
 }
