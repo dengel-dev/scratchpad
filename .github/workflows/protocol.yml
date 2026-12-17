@@ -1,0 +1,22 @@
+name: Scratchpad protocol
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  handoff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo build --workspace --locked
+      - run: cargo test --workspace --locked
+      - name: Run all eleven published cases, including the ASCII locale regression
+        run: |
+          echo "$PWD/target/debug" >> "$GITHUB_PATH"
+          python3 -c 'import json; assert len(json.load(open("protocol/0.7.json"))["cases"]) == 11'
+          LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 python3 scripts/check.py --directory . --cli ./target/debug/scratchpad
+      - run: python3 scripts/check.py --directory . --protocol 0.2
+      - run: python3 scripts/test_agent.py
+      - run: for file in examples/runs/*.md; do scratchpad lint "$file"; done
+      - run: sh scripts/test_install.sh ./target/debug/scratchpad

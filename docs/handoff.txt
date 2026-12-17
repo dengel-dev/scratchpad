@@ -1,0 +1,17 @@
+One failed fix, two agents
+Edited from the local run on 17 December 2026. Timings are playback offsets.
+
+00:00  Claude Code runs ./retry. The script sets PYTHONIOENCODING=utf-8
+       and runs the v0.3.0 protocol checker under the C locale.
+       UnicodeDecodeError. The runtime records the failed check as VER.
+00:06  Claude Code diagnoses the failure. The setting controls standard
+       streams, while the subprocess pipe still uses ASCII. The agent
+       proposes passing encoding='utf-8' to subprocess.check_output.
+       The launcher stores the diagnosis, alternative, state and plan.
+00:13  The launcher kills the Claude Code session. It copies only
+       .scratchpad/encoding.md into a second copy of the original files.
+00:18  A new Codex session runs scratchpad replay .scratchpad/encoding.md
+       --budget 600. Its three recorded shell commands omit the workaround.
+00:25  Codex changes text=True to encoding="utf-8" in scripts/check.py.
+00:31  ./check passes all 11 cases. The launcher checks the result again
+       and records a passing VER. The diagnosis remains available for review.

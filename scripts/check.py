@@ -33,7 +33,7 @@ def check(case):
             command = [args.cli, "replay", pad, "--budget", str(case["budget"])]
             if "revision" in case:
                 command.extend(["--revision", case["revision"]])
-            replay = subprocess.check_output(command, text=True, timeout=10)
+            replay = subprocess.check_output(command, encoding="utf-8", timeout=10)
             if ("**Staleness warning.**" in replay) != case.get("stale", False):
                 raise ValueError("unexpected revision result for " + case["file"])
             for record, status in case.get("reviewed", {}).items():

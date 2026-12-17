@@ -1,3 +1,4 @@
 /target
 .scratchpad/
 .DS_Store
+__pycache__/

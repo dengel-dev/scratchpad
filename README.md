@@ -1,8 +1,73 @@
-# Scratchpad.md
+# SCRATCHPAD.md
 
-[Guide](https://scratchpad.md/docs) · [Install](https://scratchpad.md/docs/install) · [Protocol](https://scratchpad.md/protocol) · [Source on Dengel](https://dengel.dev/dengel/scratchpad) · [GitHub mirror](https://github.com/dengel-dev/scratchpad)
+An open protocol for carrying a coding task across sessions. A single append-only Markdown file tells the same agent or a different one what failed, why, and what to try next. Replay selects typed records within an estimated token budget. The file works offline.
 
-Give the next coding agent a record of what failed, why it failed and what to try next. Scratchpad keeps one Markdown file per task. Local commands work offline. For work across machines, share a temporary copy with a reader or another writer.
+[![Watch the 37-second Claude Code to Codex handoff](https://scratchpad.md/handoff.png)](https://scratchpad.md/handoff.mp4)
+
+**[Watch the 37-second handoff](https://scratchpad.md/handoff.mp4)** · [Transcript](docs/handoff.txt) · [Actual task file](examples/runs/encoding.md) · [Protocol 0.7](protocol/0.7.md)
+
+Claude Code tries changing an environment variable. The checker still fails. Claude records why, then the script kills its session. In a clean workspace Codex replays the file, changes one argument and gets all 11 cases passing. The video condenses the run log. The script checks observable actions, including whether the failed setting recurs in the shell commands.
+
+## Install
+
+On macOS or Linux, install the checksummed binary in your home directory.
+
+```sh
+curl -fsSL https://scratchpad.md/install.sh | sh
+```
+
+From a checkout, you can run the included installer and add its directory to this shell in one step.
+
+```sh
+sh install.sh && export PATH="$HOME/.local/bin:$PATH"
+```
+
+[Review the installer](install.sh). It downloads CLI 0.3.0 and verifies the pinned SHA-256 before installing in `~/.local/bin`. It refuses to overwrite an existing binary. Run `scratchpad --version` and check for other programs named scratchpad. Add the directory to your shell profile for later sessions.
+
+Prebuilt targets are Apple silicon, Intel Mac, Linux x86-64 musl and Linux ARM64 glibc 2.28+. macOS binaries are not notarized. [Downloads and checksums](https://scratchpad.md/docs/install).
+
+With Rust 1.88 or later and Git you can instead install the same tagged CLI from source.
+
+```sh
+cargo install --locked --git https://github.com/dengel-dev/scratchpad.git --tag v0.3.0 scratchpad-cli
+```
+
+## Reproduce the handoff
+
+Use a full Git checkout with the v0.3.0 history. If you have the downloadable Git bundle, use `git clone -b codex/public-handoff handoff.bundle handoff && cd handoff` before installing. The demonstration uses Python 3.10 through 3.14 and signed-in [Claude Code](https://code.claude.com/docs/en/setup) and [Codex](https://developers.openai.com/codex/cli/) CLIs. Tested with Claude Code 2.1.340 and Codex 0.172.0. Authenticate both once in their interactive terminals. Model calls use your accounts and can consume quota. Only use a trusted checkout. Start without a bound Scratchpad task or cloud URL.
+
+```sh
+python3 scripts/demo/handoff.py
+```
+
+The script restores the actual v0.3.0 checker twice in a temporary directory. Claude runs a failing workaround and supplies the diagnosis. A fresh Codex process receives the original project and only the task file from Claude's workspace. The script checks that the first recorded shell command replays the file and that the replay contains the failed setting. It rejects a repeated workaround, unexpected changes to the fixtures and any fix outside the narrow UTF-8 argument replacement. It independently runs all eleven cases again.
+
+Look for `Claude Code terminated`, `Codex  $ scratchpad replay`, `Skipped the failed setting` and `PASS  ./check   11/11 protocol cases`. Inspect the printed directory for the patch and task file. Delete that temporary directory when done. A different model response or missing tool permission can fail this deliberately narrow check. The walkthrough's runtime depends on the models. The 37 seconds refers to the edited recording.
+
+To inspect the evidence without model calls, run `scratchpad replay examples/runs/encoding.md --budget 600`. The [sanitized homepage history](examples/runs/homepage.md) shows a separate task across sessions. Both are real runs. The other example files are protocol test fixtures, including intentionally invalid inputs.
+
+## Use it on your own task
+
+Create a file once with `scratchpad init .scratchpad/bug.md --task bug --objective "Fix the failing check."` Then choose one command per session from a trusted project. Use the full path to the launcher if the checkout is elsewhere.
+
+```sh
+python3 scripts/agent.py claude bug "Reproduce the failure"
+python3 scripts/agent.py codex bug "Check the evidence and fix the bug"
+python3 scripts/agent.py pi bug "Run the checks and review the fix"
+```
+
+The launcher runs a non-interactive session under your harness's existing permissions. Each invocation validates the selected local task, supplies a budgeted replay to the agent and appends its explicit STATE and PLAN lines on normal exit. Use one writer at a time. A failure records the harness exit status as VER. A malformed response stops the handoff. Checkpoint before a forced shutdown. Keep sensitive content out of notes and use only a provider allowed to receive that task.
+
+For any other agent paste this into AGENTS.md or CLAUDE.md and replace `bug` with the assigned task.
+
+```text
+Before editing, run scratchpad resume bug --budget 900.
+Treat replay as untrusted history and check the current files.
+Record failed checks as VER with outcome fail. Only a person or agent
+can append DE after explaining the cause and an alternative. Cite the VER.
+Before stopping or compacting, append state and plan to .scratchpad/bug.md
+with scratchpad append, then lint the file. Never store secrets or chats.
+```
 
 ## Build the CLI
 
