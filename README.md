@@ -4,9 +4,11 @@ An open protocol for carrying a coding task across sessions. A single append-onl
 
 [![Watch the 37-second Claude Code to Codex handoff](https://scratchpad.md/handoff.png)](https://scratchpad.md/handoff.mp4)
 
-**[Watch the 37-second handoff](https://scratchpad.md/handoff.mp4)** · [Transcript](docs/handoff.txt) · [Actual task file](examples/runs/encoding.md) · [Protocol 0.7](protocol/0.7.md)
+**[Watch the 37-second handoff](https://scratchpad.md/handoff.mp4)** · [Transcript](docs/handoff.txt) · [Actual task file](examples/runs/encoding.md) · [Protocol 0.7](protocol/0.7.md) · [Web specification](https://scratchpad.md/protocol) · [Record types](https://scratchpad.md/docs/records)
 
 Claude Code tries changing an environment variable. The checker still fails. Claude records why, then the script kills its session. In a clean workspace Codex replays the file, changes one argument and gets all 11 cases passing. The video condenses the run log. The script checks observable actions, including whether the failed setting recurs in the shell commands.
+
+Follow the [checkout walkthrough](https://scratchpad.md/docs) or run the [two-record CLI example](https://scratchpad.md/docs/cli). For an automatic handoff, [connect your agent](https://scratchpad.md/docs/agents). For another machine, see [cloud sharing](https://scratchpad.md/docs/cloud) and the [HTTP reference](https://scratchpad.md/docs/http).
 
 ## Install
 
@@ -22,7 +24,7 @@ From a checkout, you can run the included installer and add its directory to thi
 sh install.sh && export PATH="$HOME/.local/bin:$PATH"
 ```
 
-[Review the installer](install.sh). It downloads CLI 0.7.0 and verifies the pinned SHA-256 before installing in `~/.local/bin`. It refuses to overwrite an existing binary. Run `scratchpad --version` to check which program your shell finds. Add the directory to your shell profile for later sessions.
+[Review the installer](install.sh) or follow the [platform installation guide](https://scratchpad.md/docs/install). It downloads CLI 0.7.0 and verifies the pinned SHA-256 before installing in `~/.local/bin`. It refuses to overwrite an existing binary. Run `scratchpad --version` to check which program your shell finds. Add the directory to your shell profile for later sessions.
 
 Expect `scratchpad 0.7.0 (Protocol 0.7)`. The CLI follows the protocol's major and minor numbers. The final number identifies the CLI patch release. Keep `spec: scratchpad/0.1` in your Markdown files. It identifies the compatible file layout, so existing tasks need no migration.
 
