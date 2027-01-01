@@ -18,6 +18,8 @@ assert LIVE or not sys.argv[1:]
 def check(root, origin):
     env = dict(os.environ)
     env.pop("SCRATCHPAD_TEST_ORIGIN", None)
+    env.pop("SCRATCHPAD_URL", None)
+    env.pop("SCRATCHPAD_TASK", None)
     if not LIVE:
         env["SCRATCHPAD_TEST_ORIGIN"] = origin
     laptop, worker = root / "laptop", root / "worker"
@@ -27,7 +29,7 @@ def check(root, origin):
 
     def run(*args, link="", cwd=laptop, ok=True):
         result = subprocess.run([BIN / "scratchpad", *args], cwd=cwd,
-                                env=dict(env, SCRATCHPAD_URL=link), timeout=35,
+                                env=dict(env, SCRATCHPAD_URL=link) if link else env, timeout=35,
                                 text=True, capture_output=True)
         assert not link or link.partition("#")[2] not in result.stderr
         assert (result.returncode == 0) == ok, (args[0], result.stderr)
@@ -141,6 +143,102 @@ def check(root, origin):
     print("PASS automatic expiry")
 
 
+def shortcuts(root, origin):
+    home = root / "home"
+    home.mkdir()
+    sender, receiver = root / "sender", root / "receiver"
+    sender.mkdir()
+    receiver.mkdir()
+    env = {"HOME": str(home), "PATH": os.environ["PATH"], "SCRATCHPAD_TEST_ORIGIN": origin}
+
+    def cli(*args, link=None, event=None, ok=True, cwd=sender, **extra):
+        e = dict(env, **extra)
+        if link is not None:
+            e["SCRATCHPAD_URL"] = link
+        res = subprocess.run([BIN / "scratchpad", *args], env=e, cwd=cwd,
+                             input=json.dumps(event) if event else None, capture_output=True,
+                             text=True, timeout=15)
+        assert origin not in res.stderr and "#o." not in res.stderr
+        assert (res.returncode == 0) == ok, (args[0], res.returncode)
+        return res.stdout.strip()
+
+    def hook(link, session="test", message=None, ok=True):
+        event = {"session_id": session, "hook_event_name": "SessionStart" if message is None else "Stop",
+                 "last_assistant_message": message}
+        out = cli("hook", "codex", str(receiver.resolve()), link=link, event=event, cwd=receiver, ok=ok)
+        assert origin not in out
+        return out
+
+    def pads():
+        return list((root / "store").glob("*.pad"))
+
+    path = ".scratchpad/demo.md"
+    cli("init", path, "--task", "demo", "--objective", "Synthetic access fixture")
+    cli("append", "state", path, "--prose", "previous checkpoint")
+    cli("setup", "--dry-run")
+    cli("resume")
+    assert not pads() and not list(home.iterdir())
+    cli("share", link="broken", ok=False)
+    cli("share", "--edit", "--json", ok=False)
+    other = sender / ".scratchpad/other.md"
+    other.write_bytes((sender / path).read_bytes())
+    cli("share", ok=False)
+    assert not pads()
+    secret_dir = home / ".scratchpad-shares"
+    secret_dir.mkdir(exist_ok=True)
+    secret_dir.chmod(0o755)
+    cli("share", "demo", ok=False)
+    assert not pads()
+    secret_dir.chmod(0o700)
+    read = cli("share", "demo", "--ttl", "2m")
+    assert len(read.splitlines()) == 1 and "#r." in read
+    assert len(pads()) == 1
+    cli("share", "demo", "--edit", ok=False)
+    assert len(pads()) == 1
+    other.unlink()
+    assert secret_dir.stat().st_mode & 0o077 == 0
+    assert all(f.stat().st_mode & 0o077 == 0 for f in secret_dir.iterdir())
+    msg = "unrelated text\nSCRATCHPAD_STATE: progress note\nSCRATCHPAD_NEXT: final check"
+    ro = hook(read)
+    assert "previous checkpoint" in ro and "read-only" in ro and "SCRATCHPAD_NEXT" not in ro
+    hook(read, message=msg)
+    assert "progress note" not in cli("resume", link=read)
+    assert not list(receiver.iterdir())
+    cli("close")
+    cli("resume", link=read, ok=False)
+    assert not pads()
+
+    edit = cli("share", "--edit")
+    assert "#w." in edit and len(edit.splitlines()) == 1
+    owner = next(f.read_text().splitlines()[1] for f in secret_dir.iterdir() if not f.name.startswith("."))
+    hook(owner, ok=False)
+    cli("resume", link=edit, SCRATCHPAD_TASK="other", ok=False)
+    hook("broken", ok=False)
+    assert not list(receiver.iterdir())
+    assert "previous checkpoint" in hook(edit, "first")
+    hook(edit, "second")
+    hook(edit, "first", msg)
+    hook(edit, "second", msg, ok=False)
+    cli("pull", link="broken", ok=False)
+    assert "progress note" not in (sender / path).read_text()
+    cli("pull")
+    result = (sender / path).read_text()
+    assert result.count("progress note") == 1 and "final check" in result
+    assert "unrelated text" not in result and "DE-r" not in result
+    assert not (receiver / path).exists()
+    assert all(origin not in f.read_text() for f in receiver.rglob("*") if f.is_file())
+    cli("append", "state", path, "--prose", "local divergence")
+    cli("pull", ok=False)
+    assert "local divergence" in (sender / path).read_text()
+    cli("close", "demo")
+    hook(edit, ok=False)
+    assert all(f.name in (".lock", ".gitignore") for f in secret_dir.iterdir())
+    assert not pads()
+    print("PASS opt-in, private owner, scoped replay, edit, stale session, divergence and close")
+
+
+
+
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     if LIVE:
@@ -151,7 +249,9 @@ with tempfile.TemporaryDirectory() as tmp:
                                   env=dict(os.environ, SCRATCHPAD_DATA=str(root / "store"),
                                            SCRATCHPAD_BIND="127.0.0.1:0"))
         try:
-            check(root, "http://" + server.stdout.readline().strip().split(" ")[1])
+            origin = "http://" + server.stdout.readline().strip().split(" ")[1]
+            shortcuts(root, origin)
+            check(root, origin)
         finally:
             server.terminate()
             server.wait(timeout=5)

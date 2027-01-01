@@ -18,5 +18,6 @@ jobs:
           LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 python3 scripts/check.py --directory . --cli ./target/debug/scratchpad
       - run: python3 scripts/check.py --directory . --protocol 0.2
       - run: python3 scripts/test_agent.py
+      - run: python3 scripts/test_cloud.py
       - run: for file in examples/runs/*.md; do scratchpad lint "$file"; done
       - run: sh scripts/test_install.sh ./target/debug/scratchpad

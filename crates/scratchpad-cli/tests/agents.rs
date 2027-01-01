@@ -12,6 +12,7 @@ impl Project {
         let r = Command::new(env!("CARGO_BIN_EXE_scratchpad"))
             .args(args)
             .current_dir(&self.0)
+            .env("PATH", "") // Exercise the instructions fallback independently of installed agents.
             .env_remove("SCRATCHPAD_URL")
             .env_remove("SCRATCHPAD_TASK")
             .env_remove("SCRATCHPAD_TEST_ORIGIN")

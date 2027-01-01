@@ -147,7 +147,7 @@ fn managed(a: &Args, setup: bool) -> Result<()> {
     Ok(())
 }
 
-fn instructions(a: &Args, setup: bool) -> Result<()> {
+pub(super) fn instructions(a: &Args, setup: bool) -> Result<()> {
     flags(
         a,
         if setup {
@@ -162,7 +162,7 @@ fn instructions(a: &Args, setup: bool) -> Result<()> {
     let root = Path::new(a.get("dir").unwrap_or("."));
     let targets: &[&str] = match a.get("agent").unwrap_or("codex") {
         "managed-pi" => return managed(a, setup),
-        "codex" | "pi" | "opencode" => &["AGENTS.md"],
+        "auto" | "codex" | "pi" | "opencode" => &["AGENTS.md"],
         "claude" => &["CLAUDE.md"],
         "cursor" => &[".cursor/rules/scratchpad.mdc"],
         "gemini" => &["GEMINI.md"],
@@ -385,7 +385,11 @@ pub fn run(cmd: &str, argv: &[String]) -> Result<ExitCode> {
     if cmd == "doctor" {
         super::print_version();
     }
-    if cmd == "setup" || a.has("agent") && cmd == "doctor" {
+    if (cmd == "setup" && !a.has("agent") && !a.has("helper"))
+        || ((cmd == "setup" || cmd == "doctor") && a.get("agent") == Some("auto"))
+    {
+        super::integrations::configure(&a, cmd == "setup")?;
+    } else if cmd == "setup" || a.has("agent") && cmd == "doctor" {
         instructions(&a, cmd == "setup")?;
     } else if cmd == "doctor"
         && argv.is_empty()
@@ -393,7 +397,7 @@ pub fn run(cmd: &str, argv: &[String]) -> Result<ExitCode> {
         && env::var_os("SCRATCHPAD_URL").is_none()
         && !Path::new(".scratchpad").exists()
     {
-        instructions(&a, false)?;
+        super::integrations::configure(&a, false)?;
     } else {
         task(&a, cmd == "doctor")?;
     }

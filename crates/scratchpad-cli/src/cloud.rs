@@ -1,5 +1,5 @@
 //! Opt-in transport. Never follow redirects or print capability URLs in errors.
-use super::{parse_args, Args};
+use super::{agents, parse_args, sender::Sender, Args};
 use scratchpad_core::{
     sharing::{checked, extends, valid_task, MAX_BYTES, MAX_TTL},
     write,
@@ -94,7 +94,7 @@ pub fn label(s: &str) -> &str {
     }
 }
 
-struct Link {
+pub(super) struct Link {
     url: String,
     token: String,
     task: String,
@@ -129,7 +129,7 @@ impl Link {
     fn req(&self, method: &str) -> ureq::Request {
         request(method, &self.url).set("Authorization", &format!("Bearer {}", self.token))
     }
-    fn get(&self) -> Result<(String, String)> {
+    pub(super) fn get(&self) -> Result<(String, String)> {
         let res = response(self.req("GET").call(), 200)?;
         let tag = res.header("ETag").ok_or("missing ETag")?.to_owned();
         let text = body(res)?;
@@ -138,7 +138,7 @@ impl Link {
         }
         Ok((text, tag))
     }
-    fn put(&self, text: &str, tag: &str) -> Result<()> {
+    pub(super) fn put(&self, text: &str, tag: &str) -> Result<()> {
         if checked(text)?.front_matter.task_id != self.task {
             return Err("task mismatch".into());
         }
@@ -153,12 +153,38 @@ impl Link {
     }
 }
 
+pub(super) fn check_owner(owner: &str, task: &str) -> Result<()> {
+    let link = Link::parse(owner)?;
+    if link.task != task || !link.token.starts_with("o.") {
+        return Err("invalid owner receipt".into());
+    }
+    Ok(())
+}
+
 pub(super) fn bound_task() -> Result<String> {
+    Ok(agent_link()?.task)
+}
+
+impl Link {
+    pub(super) fn read_only(&self) -> bool {
+        self.token.starts_with("r.")
+    }
+
+    pub(super) fn session_key(&self, agent: &str, session: &str) -> String {
+        format!("{agent}:{}:{session}", self.url)
+    }
+}
+
+pub(super) fn agent_link() -> Result<Link> {
     let link = Link::parse("@cloud")?;
     if link.token.starts_with("o.") {
         return Err("give the agent a read or edit link, never an owner link".into());
     }
-    Ok(link.task)
+    if std::env::var_os("SCRATCHPAD_TASK").is_some_and(|id| id.to_str() != Some(link.task.as_str()))
+    {
+        return Err("conflicting cloud task binding".into());
+    }
+    Ok(link)
 }
 
 /// Preserve the ETag of exactly the input used for validation and mutation.
@@ -214,7 +240,7 @@ struct Created {
     expires: u64,
 }
 
-pub fn publish(text: &str, args: &Args) -> Result<ExitCode> {
+fn publish(text: &str, args: &Args, sender: Option<&Sender>) -> Result<ExitCode> {
     let task = checked(text)?.front_matter.task_id;
     let ttl = seconds(args.get("ttl").unwrap_or("24h"))?;
     let endpoint = format!("{}/v1/pads", origin()?);
@@ -233,7 +259,24 @@ pub fn publish(text: &str, args: &Args) -> Result<ExitCode> {
     let read = format!("{base}#{}", c.read);
     let edit = format!("{base}#{}", c.edit);
     let owner = format!("{base}#{}", c.owner);
-    if args.has("json") {
+    if let Some(sender) = sender {
+        if sender.remember(&owner, c.expires).is_err() {
+            let removed = close(&Link::parse(&owner)?).is_ok();
+            return Err(if removed {
+                "cannot save owner link. Removed the temporary copy"
+            } else {
+                "cannot save owner link or confirm closure. Share will expire"
+            }
+            .into());
+        }
+        let (role, link) = if args.has("edit") {
+            ("edit", edit)
+        } else {
+            ("read-only", read)
+        };
+        eprintln!("Private {role} link for {task}.md ({ttl}s). Send it privately as SCRATCHPAD_URL. Run scratchpad pull and scratchpad close from this project.");
+        println!("{link}");
+    } else if args.has("json") {
         println!(
             "{}",
             serde_json::json!({"read":read,"edit":edit,"owner":owner,"expires":c.expires,"filename":format!("{task}.md")})
@@ -335,10 +378,67 @@ fn pull(link: Link, dir: &Path, update: bool) -> Result<()> {
     Ok(())
 }
 
+fn close(link: &Link) -> Result<()> {
+    response(link.req("DELETE").call(), 204)?;
+    Ok(())
+}
+
+fn sender_command(cmd: &str, a: &Args) -> Result<ExitCode> {
+    let sender = Sender::open(a)?;
+    let owner = sender.active()?;
+    if cmd == "share" {
+        if owner.is_some() {
+            return Err("already shared. Pull and close it before starting another share".into());
+        }
+        let text = local(sender.path().to_str().ok_or("unsupported path")?)?;
+        return publish(&text, a, Some(&sender));
+    }
+    let link = Link::parse(
+        &owner.ok_or("no active share here. Check the original task path and expiry")?,
+    )?;
+    if cmd == "pull" {
+        pull(
+            link,
+            sender
+                .path()
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new(".")),
+            true,
+        )?;
+    } else {
+        close(&link)?;
+        sender.forget()?;
+        println!("closed {}.md", link.task);
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
 pub fn run(cmd: &str, argv: &[String]) -> Result<ExitCode> {
-    let a = parse_args(argv)?;
+    let mut a = parse_args(argv)?;
+    if cmd == "share" {
+        if a.has("json") {
+            agents::flags(&a, &["ttl", "json"])?;
+            if std::env::var_os("SCRATCHPAD_URL").is_some() {
+                return Err("unset SCRATCHPAD_URL before sharing a local task".into());
+            }
+            let (path, _) = agents::target(&a)?;
+            agents::safe_parents(Path::new(&path))?;
+            return publish(&local(&path)?, &a, None);
+        }
+        agents::flags(&a, &["ttl", "edit"])?;
+        return sender_command(cmd, &a);
+    }
+    if matches!(cmd, "pull" | "close") {
+        if a.positional.is_empty() && std::env::var_os("SCRATCHPAD_URL").is_some() {
+            a.positional.push("@cloud".into());
+        }
+        if !a.positional.first().is_some_and(|s| remote(s)) {
+            agents::flags(&a, &[])?;
+            return sender_command(cmd, &a);
+        }
+    }
     let (count, allowed): (_, &[_]) = match cmd {
-        "share" => (1, &["ttl", "json"]),
         "create" => (
             0,
             &["cloud", "task", "agent", "run", "objective", "ttl", "json"],
@@ -358,7 +458,6 @@ pub fn run(cmd: &str, argv: &[String]) -> Result<ExitCode> {
         return Err("unexpected arguments. See scratchpad --help".into());
     }
     match cmd {
-        "share" => return publish(&local(&a.positional[0])?, &a),
         "create" => {
             if !a.has("cloud") {
                 return Err("use create --cloud or init for a local file".into());
@@ -373,7 +472,7 @@ pub fn run(cmd: &str, argv: &[String]) -> Result<ExitCode> {
                 a.get("agent").unwrap_or("agent"),
                 a.get("objective").unwrap_or(""),
             );
-            return publish(&text, &a);
+            return publish(&text, &a, None);
         }
         "push" => {
             let text = local(&a.positional[0])?;
@@ -390,7 +489,7 @@ pub fn run(cmd: &str, argv: &[String]) -> Result<ExitCode> {
         )?,
         "close" => {
             let link = Link::parse(&a.positional[0])?;
-            response(link.req("DELETE").call(), 204)?;
+            close(&link)?;
             println!("closed {}.md", link.task);
         }
         _ => unreachable!(),

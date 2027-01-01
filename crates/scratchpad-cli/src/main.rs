@@ -2,7 +2,10 @@
 mod agents;
 mod cloud;
 mod history;
+mod hook;
+mod integrations;
 mod metrics;
+mod sender;
 
 use scratchpad_core::model::*;
 use scratchpad_core::write::{self, NewRecord};
@@ -26,12 +29,12 @@ USAGE:
     scratchpad <COMMAND> [ARGS]
 
 COMMANDS:
-    setup [--agent codex|claude|cursor|pi|gemini|opencode|all] [--dir PROJECT] [--dry-run]
-        Install scoped handoff instructions. Default: AGENTS.md.
+    setup [--agent auto|codex|claude|cursor|pi|gemini|opencode|all] [--dir PROJECT] [--dry-run]
+        Detect Claude Code, Codex and pi, then install local hooks. Named agents install instructions.
     resume [TASK|FILE|@cloud] [--task ID] [--dir PAD_DIR] [--revision REV] [--budget N]
         Validate and replay the bound task, or the only local task. Default budget: 1200.
     doctor [TASK|FILE|@cloud] [--task ID] [--dir PAD_DIR]
-    doctor --agent NAME [--dir PROJECT]
+    doctor --agent auto|NAME [--dir PROJECT]
         Inspect a task or check the installed agent instructions. Never prints notes.
     setup|doctor --agent managed-pi --dir ABSOLUTE_PRIVATE_DIR
         Provision or verify private host storage for the managed runner.
@@ -75,11 +78,14 @@ COMMANDS:
         the last run. Reads only the file it is given.
 
 HANDOFF:
-    share .scratchpad/<task>.md [--ttl 24h] [--json]
+    share [TASK|FILE] [--ttl 24h] [--edit | --json]
+        Upload one reviewed file. Print a private read link, or --edit to write.
+        --json returns all grants instead of remembering the owner locally.
     create --cloud --task <id> [--agent <name>] [--run r01] [--objective <text>] [--ttl 24h] [--json]
+    pull [TASK|FILE]                 Bring a share back to its original file.
     pull <link> [--dir .scratchpad] [--update]
     push .scratchpad/<task>.md <edit-link>
-    close <owner-link>
+    close [TASK|FILE|owner-link]
 
 Use @cloud with SCRATCHPAD_URL set privately, or a full link in place of
 <file> for lint, summary, replay, append and event. Keep links out of logs.
@@ -119,6 +125,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "share" | "create" | "pull" | "push" | "close" => cloud::run(cmd, &args[1..]),
+        "hook" => hook::run(&args[1..]),
         "setup" | "resume" | "doctor" => agents::run(cmd, &args[1..]),
         "search" | "compact" | "merge" | "stats" => history::run(cmd, &args[1..]),
         "init" => cmd_init(&args[1..]),
@@ -141,6 +148,7 @@ const VALUE_LESS_FLAGS: &[&str] = &[
     "json",
     "cloud",
     "update",
+    "edit",
     "dry-run",
     "helper",
     "record-use",
